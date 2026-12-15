@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  :root { --ink:#1f2d2b; --mute:#5b6b69; --line:#d7dedd; --free:#fff; --airbnb:#e8a2a8; --booking:#8db4e2; --direct:#9fd0a8; --other:#cfcfcf; --prep:#f1e3b0; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.4 system-ui, sans-serif; color:var(--ink); background:#f6f8f7; }
+  header { display:flex; flex-wrap:wrap; gap:.75rem; align-items:center; padding:.75rem 1rem; background:#fff; border-bottom:1px solid var(--line); }
+  h1 { font-size:1.05rem; margin:0 1rem 0 0; }
+  button { font:inherit; padding:.4rem .8rem; border:1px solid var(--line); background:#fff; border-radius:6px; cursor:pointer; }
+  button:focus-visible { outline:2px solid #1d5c63; outline-offset:2px; }
+  #title { min-width:9rem; text-align:center; font-weight:600; }
+  .badge { margin-left:auto; color:var(--mute); }
+  main { display:flex; gap:1rem; padding:1rem; align-items:flex-start; }
+  .scroll { overflow-x:auto; flex:1; background:#fff; border:1px solid var(--line); border-radius:8px; }
+  table { border-collapse:collapse; width:100%; }
+  th, td { border:1px solid var(--line); text-align:center; padding:0; min-width:34px; height:44px; }
+  th { background:#f1f4f3; font-weight:500; font-size:12px; height:40px; }
+  th.we { background:#e8eeec; }
+  th.unit { position:sticky; left:0; min-width:150px; text-align:left; padding:0 .6rem; background:#f1f4f3; z-index:1; }
+  td.free { background:var(--free); }
+  td.booked { cursor:pointer; }
+  td.prep { background:var(--prep); }
+  td.airbnb { background:var(--airbnb); } td.booking { background:var(--booking); } td.direct { background:var(--direct); } td.other { background:var(--other); }
+  td.arrival { border-left:3px solid var(--ink); }
+  td:focus-visible { outline:2px solid #1d5c63; outline-offset:-2px; }
+  .name { font-size:11px; white-space:nowrap; overflow:hidden; text-overflow:clip; display:block; padding:0 3px; }
+  aside { width:280px; background:#fff; border:1px solid var(--line); border-radius:8px; padding:1rem; min-height:120px; }
+  aside h2 { font-size:1rem; margin:0 0 .5rem; }
+  dl { margin:0; } dt { color:var(--mute); font-size:12px; margin-top:.5rem; } dd { margin:0; }
+  .legend { display:flex; flex-wrap:wrap; gap:.75rem; padding:0 1rem 1rem; color:var(--mute); }
+  .legend span::before { content:""; display:inline-block; width:12px; height:12px; margin-right:5px; vertical-align:-1px; border:1px solid var(--line); background:var(--c); }
+  #msg { padding:1rem; }
+  @media (max-width: 760px) { main { flex-direction:column; } aside { width:100%; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Haven Bay Kalender</h1>
+  <button id="prev" aria-label="Vorheriger Monat">‹</button>
+  <div id="title" aria-live="polite"></div>
+  <button id="next" aria-label="Nächster Monat">›</button>
+  <button id="today">Heute</button>
+  <span class="badge" id="badge"></span>
+</header>
+<div id="msg" hidden></div>
+<main>
+  <div class="scroll"><table id="grid" aria-label="Belegung"></table></div>
+  <aside id="panel" aria-live="polite"><h2>Buchung</h2><p>Eine belegte Nacht anklicken.</p></aside>
+</main>
+<div class="legend">
+  <span style="--c:var(--airbnb)">Airbnb</span><span style="--c:var(--booking)">Booking</span>
+  <span style="--c:var(--direct)">Direkt</span><span style="--c:var(--prep)">Vorbereitung</span>
+  <span>Linker Balken = Anreisetag</span>
+</div>
+<script>
+var MODE = <?!= JSON.stringify(mode) ?>;
+var VIEW = MODE === 'lenka' ? 'lenka' : '';
+var MONTHS = ['Januar','Februar','März','April','Mai','Juni','Juli','August','September','Oktober','November','Dezember'];
+var cur = new Date(); var year = cur.getFullYear(), month = cur.getMonth() + 1;
+var data = null;
+
+function esc(s) { var d = document.createElement('div'); d.textContent = s == null ? '' : s; return d.innerHTML; }
+function fmtDay(s) { return s.slice(8, 10) + '.' + s.slice(5, 7) + '.' + s.slice(0, 4); }
+function eur(v) { return v == null ? '–' : v.toFixed(2).replace('.', ',') + ' €'; }
+
+function load() {
+  document.getElementById('msg').hidden = true;
+  document.getElementById('title').textContent = MONTHS[month - 1] + ' ' + year;
+  document.getElementById('badge').textContent = MODE === 'owner' ? 'Ansicht: Ortwin' : 'Ansicht: ohne Preise';
+  google.script.run.withSuccessHandler(function (d) { data = d; render(); })
+    .withFailureHandler(function (e) { var m = document.getElementById('msg'); m.hidden = false; m.textContent = 'Daten konnten nicht geladen werden: ' + e.message; })
+    .getMonth(year, month, VIEW);
+}
+
+function render() {
+  var t = document.getElementById('grid'), h = '<thead><tr><th class="unit" scope="col">Einheit</th>';
+  data.days.forEach(function (d) {
+    var wd = new Date(d + 'T00:00:00Z').getUTCDay();
+    h += '<th scope="col" class="' + (wd === 0 || wd === 6 ? 'we' : '') + '">' + Number(d.slice(8)) + '</th>';
+  });
+  h += '</tr></thead><tbody>';
+  data.rows.forEach(function (r) {
+    h += '<tr><th class="unit" scope="row">' + esc(r.label) + '</th>';
+    r.cells.forEach(function (c) {
+      var cls = c.status === 'booked' ? 'booked ' + c.channel + (c.arrival ? ' arrival' : '') : c.status;
+      var e = c.id && data.entries.filter(function (x) { return x.id === c.id; })[0];
+      var label = fmtDay(c.day) + ', ' + r.unit + (c.status === 'booked' ? ', belegt' : c.status === 'prep' ? ', Vorbereitung' : ', frei');
+      h += '<td class="' + cls + '"' + (c.status === 'booked' ? ' tabindex="0" data-id="' + esc(c.id) + '"' : '') + ' aria-label="' + esc(label) + '">'
+        + (c.arrival && e ? '<span class="name">' + esc(e.guest) + '</span>' : '') + '</td>';
+    });
+    h += '</tr>';
+  });
+  t.innerHTML = h + '</tbody>';
+}
+
+function show(id) {
+  var e = data.entries.filter(function (x) { return x.id === id; })[0];
+  if (!e) return;
+  var h = '<h2>' + esc(e.guest) + '</h2><dl>'
+    + '<dt>Einheit</dt><dd>' + esc(e.unit) + '</dd>'
+    + '<dt>Kanal</dt><dd>' + esc(e.channelLabel) + '</dd>'
+    + '<dt>Anreise</dt><dd>' + fmtDay(e.start) + '</dd>'
+    + '<dt>Abreise</dt><dd>' + fmtDay(e.end) + ' (' + e.nights + ' Nächte)</dd>'
+    + '<dt>Gäste</dt><dd>' + esc(e.guests || '–') + '</dd>';
+  if (MODE === 'owner') h += '<dt>Gast zahlt</dt><dd>' + eur(e.total) + '</dd><dt>Auszahlung</dt><dd>' + eur(e.payout) + '</dd>';
+  document.getElementById('panel').innerHTML = h + '</dl>';
+}
+
+document.getElementById('grid').addEventListener('click', function (ev) { var td = ev.target.closest('td[data-id]'); if (td) show(td.getAttribute('data-id')); });
+document.getElementById('grid').addEventListener('keydown', function (ev) { if (ev.key === 'Enter' && ev.target.dataset && ev.target.dataset.id) show(ev.target.dataset.id); });
+document.getElementById('prev').onclick = function () { month--; if (month < 1) { month = 12; year--; } load(); };
+document.getElementById('next').onclick = function () { month++; if (month > 12) { month = 1; year++; } load(); };
+document.getElementById('today').onclick = function () { var n = new Date(); year = n.getFullYear(); month = n.getMonth() + 1; load(); };
+load();
+</script>
+</body>
+</html>

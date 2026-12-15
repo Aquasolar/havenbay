@@ -57,6 +57,22 @@ Die Links gehören nur in Secrets, nie in das Repository. Auf der Website ersche
 2. Bereitstellen > Web-App (Ausführen als: Ich, Zugriff: Jeder).
 3. URL in `config.json` bei `form_endpoint` eintragen. Ohne Endpunkt öffnet das Formular das E-Mail-Programm.
 
+## Admin-Kalender (Phase 1)
+
+Private Kalenderseite für Ortwin (volle Ansicht) und Lenka (ohne Preise). Läuft bei Google, nicht auf GitHub Pages. Quelle ist der Google-Kalender „Haven Bay Admin“. Code in `apps-script/admin-kalender/` (`logic.gs` reine Logik, `Code.gs` Google-Teil, `Index.html` Seite). Konzept: Claude-Doc „Konzept Admin-Kalender Haven Bay“.
+
+Einrichtung (einmalig, durch Ortwin):
+
+1. Neues Google-Sheet „Haven Bay Belegung“ anlegen, Erweiterungen > Apps Script. Dateien `logic.gs`, `Code.gs`, `Index.html` und `appsscript.json` (Projekteinstellungen > Manifest anzeigen) aus dem Ordner einfügen.
+2. Projekteinstellungen > Skripteigenschaften: `CALENDAR_ID` (Kalender-ID von „Haven Bay Admin“) und `LENKA_SHEET_ID` (ID dieses Sheets). Nicht ins Repository.
+3. Funktion `syncLenkaSheet` einmal ausführen (Berechtigungen bestätigen) und unter Auslöser täglich einplanen.
+4. Bereitstellen > Web-App: Ausführen als „Nutzer, der auf die Web-App zugreift“, Zugriff „Jeder mit Google-Konto“.
+5. Sheet für Lenkas Google-Konto nur zum Ansehen freigeben, den Kalender nicht. Lenka sieht dann nur das Blatt „Belegung“ ohne Preise.
+
+Ortwin sieht die volle Ansicht, weil er den Kalender lesen darf. `?view=lenka` zeigt ihm zur Kontrolle Lenkas Ansicht.
+
+Test: `node tests/test_admin_kalender.js`
+
 ## Gästeseite (/guest)
 
 Die Gästeinfos liegen unter `https://www.havenbay.eu/guest` (Englisch) und sind per Sprachmenü in alle 8 Sprachen umschaltbar (`/de/guest.html` usw.). Die Seite ist nicht von der Website verlinkt, steht auf `noindex` und ist in `robots.txt` ausgeschlossen. Die URL bleibt gleich, die QR-Codes in den Apartments können also hängen bleiben.
