@@ -22,6 +22,16 @@ for (const name of ['studio', 'apartment']) {
     if (!isNum(w) || w <= 0) bad.push(`${name} weekly ${m}: ungültig`);
     else if (isNum(n) && w > 7 * n * 1.05) bad.push(`${name} weekly ${m}: ${w} teurer als 7 Nächte (${7 * n})`);
   }
+  if (u.discounts !== undefined) {
+    if (!Array.isArray(u.discounts)) bad.push(`${name} discounts muss eine Liste sein`);
+    else u.discounts.forEach((d, i) => {
+      const want = d.type === 'week' ? 7 : d.type === 'month' ? 28 : null;
+      if (want === null) bad.push(`${name} discounts[${i}].type muss week oder month sein`);
+      else if (d.min_nights !== want) bad.push(`${name} discounts[${i}].min_nights muss ${want} sein`);
+      if (!isNum(d.pct) || d.pct < 0 || d.pct > 90) bad.push(`${name} discounts[${i}].pct außerhalb 0 bis 90`);
+      for (const k of ['valid_from', 'valid_until']) if (d[k] !== undefined && !isDate(d[k])) bad.push(`${name} discounts[${i}].${k} ist kein Datum`);
+    });
+  }
   const mo = u.monthly || {};
   if (!isNum(mo.price) || mo.price < 100) bad.push(`${name} monthly.price ungültig`);
   if (!isDate(mo.valid_until)) bad.push(`${name} monthly.valid_until ist kein Datum`);

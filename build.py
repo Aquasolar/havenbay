@@ -255,6 +255,8 @@ def page_data(site, lang, ui):
             "weekly": pr.get("weekly"),
             "rules": site.prices.get("rules", {}),
         }
+        if "discounts" in pr:
+            units[u]["discounts"] = pr["discounts"]
     data = {
         "lang": lang,
         "ui": ui,
@@ -735,6 +737,7 @@ def build(args):
         "extra_guests": "ab rules.extra_guest_from Gästen je Zusatzgast rules.extra_guest_fee pro Nacht; bei Monatsmiete pauschal rules.extra_guest_monthly pro 30 Nächte",
         "cleaning": "Reinigung ist in den Direktpreisen enthalten (rules.cleaning_included, rules.cleaning_fee = 0); alle Direktpreise sind Endpreise (Brutto)",
         "pets": "Haustiere willkommen, rules.pet_fee einmal pro Aufenthalt (nicht im Online-Richtpreis enthalten)",
+        "discounts": "Optional je Einheit: units.<einheit>.discounts = [{type week|month, min_nights 7|28, pct, valid_from?, valid_until?}]. Wenn vorhanden, gilt statt weekly/monthly: Preis = Summe der Nachtpreise * (1 - pct/100), auf ganze Euro gerundet, plus rules.cleaning_fee (Rabatt nur auf die Nächte); die Regel mit den meisten Mindestnächten gewinnt",
         "daily_overrides": "Tagespreis ersetzt den Monatswert für diese Nacht"}
     if getattr(site, "daily", None):
         pub["daily_overrides"] = site.daily.get("units", {})

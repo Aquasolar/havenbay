@@ -36,9 +36,43 @@
     if (r && r.winter_min_nights && hit) return Math.max(unit.min_stay || 1, r.winter_min_nights);
     return unit.min_stay || 1;
   }
+  // Rabattregeln je Einheit (unit.discounts): [{type:'week'|'month', min_nights, pct, valid_from?, valid_until?}].
+  // Es gilt die passende Regel mit der höchsten Mindestnächte-Zahl. Gültig, wenn Anreise >= valid_from und Abreise <= valid_until + 1 Tag.
+  function pickDiscount(unit, inD, outD, nights) {
+    var best = null;
+    (unit.discounts || []).forEach(function (d) {
+      if (nights < d.min_nights) return;
+      if (d.valid_from && inD < d.valid_from) return;
+      if (d.valid_until && outD > addDays(d.valid_until, 1)) return;
+      if (!best || d.min_nights > best.min_nights) best = d;
+    });
+    return best;
+  }
+  // Preis mit Rabattregeln: P = (p1 + ... + pn) * (1 - r) + Reinigung + Zusatzgäste. Rabatt nur auf die Übernachtungen, auf ganze Euro gerundet.
+  function quoteWithDiscounts(unit, inD, outD, guests) {
+    var nights = nightsBetween(inD, outD);
+    var r = unit.rules || {};
+    var cleaning = r.cleaning_fee || 0;
+    var from = r.extra_guest_from || 3, extra = 0, base = 0;
+    for (var t = toUTC(inD); t < toUTC(outD); t += DAY) {
+      var p = unit.nightly ? unit.nightly[String(new Date(t).getUTCMonth() + 1)] : null;
+      if (unit.daily && typeof unit.daily[fromUTC(t)] === 'number') p = unit.daily[fromUTC(t)];
+      if (typeof p !== 'number') return { nights: nights, total: null, mode: 'request' };
+      base += p;
+    }
+    var d = pickDiscount(unit, inD, outD, nights);
+    var mode = d && d.type === 'month' ? 'monthly' : 'nightly';
+    var discount = d ? base - Math.round(base * (100 - d.pct) / 100) : 0;
+    if (guests >= from) {
+      if (mode === 'monthly' && typeof r.extra_guest_monthly === 'number') extra = Math.round(r.extra_guest_monthly * nights / 30);
+      else if (r.extra_guest_fee) extra = (guests - from + 1) * r.extra_guest_fee * nights;
+    }
+    return { nights: nights, total: base - discount + cleaning + extra, mode: mode, base: base, discount: discount, cleaning: cleaning, extra: extra };
+  }
   // Preis: pro Nacht nach Monat oder Tagespreis; ab 28 Nächten Monatspreis (pro 30 Nächte), wenn gültig;
   // Wochenrabatt ab 7 Nächten; dazu Reinigung und Zusatzgäste (ab dem 3. Gast pro Nacht).
   function quote(unit, inD, outD, guests) {
+    if (Array.isArray(unit.discounts)) return quoteWithDiscounts(unit, inD, outD, guests);
     var nights = nightsBetween(inD, outD);
     var r = unit.rules || {};
     var cleaning = r.cleaning_fee || 0;

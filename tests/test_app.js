@@ -63,3 +63,37 @@ console.log('monthly extra guest ok');
   q = a.quote(mk('apartment'), '2027-03-30', '2027-04-02', 2); assert.strictEqual(q.total, 70 + 70 + 80);
   console.log('gross weekly prices ok');
 }
+
+// Rabattregeln je Einheit (Weg C): Tagespreis ohne Reinigung, Reinigung 30 € obendrauf, Rabatt nur auf die Nächte
+{
+  const rulesC = { cleaning_fee: 30, extra_guest_fee: 12, extra_guest_from: 3, extra_guest_monthly: 30 };
+  const disc = [
+    { type: 'week', min_nights: 7, pct: 14.3, valid_until: '2027-05-31' },
+    { type: 'month', min_nights: 28, pct: 66.33, valid_until: '2027-05-31' }
+  ];
+  const uC = { rules: rulesC, nightly: { '1': 70, '2': 70, '3': 70, '12': 70 }, discounts: disc };
+  let q = a.quote(uC, '2027-01-10', '2027-01-12', 2); assert.strictEqual(q.total, 170);              // 2 Nächte: 140 + 30
+  q = a.quote(uC, '2027-01-10', '2027-01-17', 2);  assert.deepStrictEqual([q.mode, q.total], ['nightly', 450]);   // 7 Nächte: 490 - 14,3 % = 420 + 30
+  q = a.quote(uC, '2027-01-10', '2027-01-16', 2);  assert.strictEqual(q.total, 420 + 30);             // 6 Nächte ohne Rabatt
+  q = a.quote(uC, '2027-01-10', '2027-02-07', 2);  assert.deepStrictEqual([q.mode, q.total], ['monthly', 690]);   // 28 Nächte
+  q = a.quote(uC, '2027-01-10', '2027-02-07', 4);  assert.strictEqual(q.extra, 28);                   // Monatsmiete: 30 € pro 30 Nächte anteilig
+  // Rabatt gilt nur innerhalb von valid_until (Abreise bis valid_until + 1 Tag)
+  const uC2 = { rules: rulesC, nightly: { '5': 70, '6': 70 }, discounts: disc };
+  q = a.quote(uC2, '2027-05-25', '2027-06-01', 2); assert.strictEqual(q.discount > 0, true);
+  q = a.quote(uC2, '2027-05-28', '2027-06-04', 2); assert.strictEqual(q.discount, 0);
+  // Tagespreis zählt pro Nacht mit seinem eigenen Preis, der Rabatt gilt auf die Summe
+  const uD = { rules: rulesC, nightly: { '1': 70 }, daily: { '2027-01-11': 100 }, discounts: disc };
+  q = a.quote(uD, '2027-01-10', '2027-01-17', 2);  assert.deepStrictEqual([q.base, q.total], [520, 520 - (520 - Math.round(520 * 0.857)) + 30]);
+  // Monat ohne Preis: auf Anfrage
+  q = a.quote({ rules: rulesC, nightly: { '1': 70 }, discounts: disc }, '2027-01-30', '2027-02-02', 2); assert.strictEqual(q.mode, 'request');
+  // ohne discounts bleibt alles beim Alten
+  assert.strictEqual(a.quote({ rules: rulesC, nightly: { '1': 70 }, monthly: null }, '2027-01-10', '2027-01-12', 2).total, 170);
+  // Plausibilität: Summe wächst mit den Nächten, Sprünge nur bei 7 (Woche) und 28 (Monat)
+  let prev = null;
+  for (let n = 1; n <= 40; n++) {
+    const t2 = a.quote(uC, '2027-01-02', a.addDays('2027-01-02', n), 2).total;
+    if (prev !== null && t2 < prev) assert.ok(n === 7 || n === 28, `${n} Nächte (${t2}) billiger als ${n - 1} (${prev})`);
+    prev = t2;
+  }
+  console.log('discount rules ok');
+}
